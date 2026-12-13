@@ -62,12 +62,95 @@ describe('#thisNode-Use-Cases', () => {
 
       // Mock dependencies
       sandbox.stub(uut, 'publicIp').resolves('123.456.789.10')
+      sandbox.stub(uut, 'publicIpV6').resolves('2a01:4ff:f0:f76::1')
 
       const result = await uut.createSelf({ type: 'node.js' })
       // console.log('result: ', result)
 
       assert.property(result, 'ipfsId')
       assert.property(result, 'type')
+    })
+
+    it('should announce both public IPv4 and IPv6 multiaddrs', async () => {
+      uut = new ThisNodeUseCases({ adapters: new AdapterMock(), tcpPort: 4001 })
+
+      // Mock dependencies
+      sandbox.stub(uut, 'publicIp').resolves('123.456.789.10')
+      sandbox.stub(uut, 'publicIpV6').resolves('2a01:4ff:f0:f76::1')
+      sandbox.stub(console, 'log')
+      const warnStub = sandbox.stub(console, 'warn')
+
+      const result = await uut.createSelf({ type: 'node.js' })
+
+      assert.include(
+        result.ipfsMultiaddrs,
+        '/ip4/123.456.789.10/tcp/4001/p2p/fake-id'
+      )
+      assert.include(
+        result.ipfsMultiaddrs,
+        '/ip6/2a01:4ff:f0:f76::1/tcp/4001/p2p/fake-id'
+      )
+      assert.equal(warnStub.called, false)
+    })
+
+    it('should still announce IPv4 if public IPv6 detection fails', async () => {
+      uut = new ThisNodeUseCases({ adapters: new AdapterMock(), tcpPort: 4001 })
+
+      // Mock dependencies
+      sandbox.stub(uut, 'publicIp').resolves('123.456.789.10')
+      sandbox.stub(uut, 'publicIpV6').rejects(new Error('no IPv6 route'))
+      sandbox.stub(console, 'log')
+      const warnStub = sandbox.stub(console, 'warn')
+
+      const result = await uut.createSelf({ type: 'node.js' })
+
+      assert.include(
+        result.ipfsMultiaddrs,
+        '/ip4/123.456.789.10/tcp/4001/p2p/fake-id'
+      )
+      assert.equal(
+        result.ipfsMultiaddrs.some(addr => addr.includes('/ip6/')),
+        false
+      )
+
+      // The IPv6 warn path is taken, and mentions IPv6 explicitly.
+      assert.equal(warnStub.calledOnce, true)
+      assert.include(warnStub.args[0][0], 'IPv6')
+    })
+
+    it('should still announce IPv6 if public IPv4 detection fails', async () => {
+      uut = new ThisNodeUseCases({ adapters: new AdapterMock(), tcpPort: 4001 })
+
+      // Mock dependencies. A node behind an IPv4 NAT, but with a public IPv6
+      // address, is the motivating case for independent detection.
+      sandbox.stub(uut, 'publicIp').rejects(new Error('no public IPv4'))
+      sandbox.stub(uut, 'publicIpV6').resolves('2a01:4ff:f0:f76::1')
+      sandbox.stub(console, 'log')
+      sandbox.stub(console, 'warn')
+
+      const result = await uut.createSelf({ type: 'node.js' })
+
+      assert.include(
+        result.ipfsMultiaddrs,
+        '/ip6/2a01:4ff:f0:f76::1/tcp/4001/p2p/fake-id'
+      )
+      assert.equal(
+        result.ipfsMultiaddrs.some(addr => addr.includes('/ip4/') && addr.includes('4001')),
+        false
+      )
+    })
+
+    it('should skip IP auto-detection if tcpPort is not set', async () => {
+      uut = new ThisNodeUseCases({ adapters: new AdapterMock() })
+
+      // Mock dependencies
+      const ip4Stub = sandbox.stub(uut, 'publicIp').resolves('123.456.789.10')
+      const ip6Stub = sandbox.stub(uut, 'publicIpV6').resolves('2a01:4ff:f0:f76::1')
+
+      await uut.createSelf({ type: 'node.js' })
+
+      assert.equal(ip4Stub.called, false)
+      assert.equal(ip6Stub.called, false)
     })
   })
 

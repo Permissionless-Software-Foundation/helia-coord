@@ -28,7 +28,7 @@ When instantiating the helia-coord library, the following configuration inputs c
 - `isCircuitRelay`: A boolean indicating whether this node should act as a Circuit Relay. Defaults to `false`.
 - `circuitRelayInfo`: An object with additional info for circuit relay nodes (e.g. `{ ip4, tcpPort, crDomain }`).
 - `announceJsonLd`: A custom JSON-LD object for the node's announcement on the coordination channel. Overrides the default.
-- `tcpPort`: TCP port number. Used for auto-detecting the node's public multiaddr.
+- `tcpPort`: TCP port number. Used for auto-detecting the node's public IPv4 and IPv6 multiaddrs. Auto-detection of each is independent and best-effort.
 - `apiInfo`: A string (URL or IPFS hash) pointing to API documentation for the service this node provides.
 
 ## Entities
