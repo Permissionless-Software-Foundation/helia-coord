@@ -94,7 +94,7 @@ When instantiating `IpfsCoord`, the following configuration properties can be pa
 | `isCircuitRelay` | No | Boolean. Set to `true` if this node should act as a Circuit Relay. Defaults to `false`. |
 | `circuitRelayInfo` | No | Object with additional info for circuit relay nodes (e.g. `{ ip4, tcpPort, crDomain }`). |
 | `announceJsonLd` | No | A custom [JSON-LD](https://json-ld.org/) object for the node's announcement. Overrides the default. |
-| `tcpPort` | No | TCP port number. Used for auto-detecting the node's public multiaddr. |
+| `tcpPort` | No | TCP port number. Used for auto-detecting the node's public IPv4 and IPv6 multiaddrs. |
 | `apiInfo` | No | A string (URL or IPFS hash) pointing to API documentation for the service this node provides. |
 
 ### Environment variables
@@ -121,6 +121,15 @@ Auto-detection (`public-ip`) can only report an address that the host itself can
 behind a NAT, a firewall, or a wireguard/proxy tunnel has no way to learn the address that peers
 should dial, and `libp2p` can not see through the proxy either. That is why detection is
 best-effort and why announcements may end up holding only `p2p-circuit` addresses.
+
+Public IPv6 is auto-detected and announced on the same best-effort basis. The IPv4 and IPv6
+lookups are independent, so a node behind an IPv4 NAT that still has a reachable public IPv6
+address announces `/ip6/<addr>/tcp/<port>/p2p/<peerId>` instead of appearing relay-only. Peers
+dial `/ip6/` announcements directly. Some hosts use rotating SLAAC temporary addresses, so
+peers may briefly hold a stale address between the ~2-minute announcement refreshes.
+
+`ANNOUNCE_MULTIADDRS` still adds or overrides operator-known addresses on top of whatever
+auto-detection finds.
 
 Set `ANNOUNCE_MULTIADDRS` to the addresses the operator knows are reachable:
 
