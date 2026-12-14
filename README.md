@@ -115,6 +115,34 @@ When instantiating `CreateHeliaNode`, the following configuration properties can
 | `bootstrapPeers` | PSF defaults | Array of multiaddr strings for bootstrap peer discovery. |
 | `getSeed` | Random | An async function returning a seed string for the libp2p keychain. Provide this to get a persistent IPFS peer ID across restarts. |
 
+### Dual-stack listening (IPv4 + IPv6)
+
+`CreateHeliaNode` listens on both IP stacks. The listen list always contains the IPv4 entries
+(`/ip4/127.0.0.1/tcp/0`, `/ip4/0.0.0.0/tcp/<tcpPort>`, `/ip4/0.0.0.0/tcp/<wsPort>/ws`); when the
+host supports IPv6 — probed at startup by binding a throwaway socket to `::` — the wildcard
+entries `/ip6/::/tcp/<tcpPort>` and `/ip6/::/tcp/<wsPort>/ws` are added in front of `/webrtc` and
+`/p2p-circuit`. The probe never throws: on a host without IPv6 it simply fails and the node
+listens IPv4-only, exactly as it did before.
+
+Containerized deployments should enable IPv6 on the Docker network:
+
+```yaml
+networks:
+  default:
+    enable_ipv6: true
+```
+
+This matters for two reasons. (a) With IPv6 enabled the container has IPv6 egress, so the
+`publicIpv6()` auto-detection described below can actually find an address to announce. (b) When
+Docker publishes a port it runs a userland proxy that forwards inbound IPv6 connections to the
+*container's* IPv6 address. If the app only listens on IPv4, those forwarded connections hit a
+dead socket and inbound IPv6 dials get refused; listening on `::` gives Docker's proxy a live
+listener to target.
+
+Hosts that use SLAAC privacy extensions may prefer to disable temporary addresses (or pin the
+stable address with `ANNOUNCE_MULTIADDRS`), because the auto-detected IPv6 address follows the
+OS source-address selection and can rotate between announcements.
+
 ### Announcing an address behind a proxy
 
 Auto-detection (`public-ip`) can only report an address that the host itself can see. A node
