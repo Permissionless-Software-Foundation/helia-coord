@@ -22,6 +22,27 @@ describe('#create-helia-node.js', () => {
 
   afterEach(() => sandbox.restore())
 
+  describe('#constructor bootstrapPeers', () => {
+    it('should use the default bootstrap peers when none are provided', () => {
+      assert.deepEqual(uut.bootstrapPeers, [
+        '/ip4/143.198.134.59/tcp/4101/p2p/12D3KooWHogx3RcyNiSuY6SzS8GxzTAqtDCYzy17yQ1StWaLvX9j',
+        '/ip4/5.78.149.147/tcp/4101/p2p/12D3KooWDDrYph3KNxASGR5a4Bjw8thVTfK6MHiNCSz6GvygXwdR',
+        '/ip4/192.236.235.173/tcp/4103/p2p/12D3KooWJEGkUM5wmYt83MsDPGQPEpqwcktCiksyH9GykjPmyGXh'
+      ])
+    })
+
+    it('should allow localConfig.bootstrapPeers to override the defaults', () => {
+      const customPeers = [
+        '/ip4/127.0.0.1/tcp/4001/p2p/12D3KooWExamplePeerOne',
+        '/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWExamplePeerTwo'
+      ]
+      const customUut = new CreateHeliaNode({ bootstrapPeers: customPeers })
+
+      assert.deepEqual(customUut.bootstrapPeers, customPeers)
+      assert.notDeepEqual(customUut.bootstrapPeers, uut.bootstrapPeers)
+    })
+  })
+
   describe('#getListenAddresses', () => {
     it('should return the original IPv4-only list when IPv6 is not available', () => {
       const result = uut.getListenAddresses(4001, 4003, false)
